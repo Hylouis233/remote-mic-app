@@ -1,0 +1,35 @@
+name: Keep scheduled workflows active
+
+on:
+  schedule:
+    - cron: "17 3 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Push empty commit if inactive for 45 days
+        shell: bash
+        run: |
+          set -euo pipefail
+          last_ts=$(git log -1 --format=%ct HEAD)
+          now_ts=$(date +%s)
+          age_days=$(( (now_ts - last_ts) / 86400 ))
+          echo "Last commit age: ${age_days} days"
+          if [ "$age_days" -lt 45 ]; then
+            echo "Repository is active; nothing to do."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "chore: keep scheduled workflows active"
+          git push origin HEAD:main
